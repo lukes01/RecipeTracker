@@ -44,7 +44,7 @@ class Ingredient:
 class Recipe:
     title: str                                                  # Name of recipe
     ingredients: list[Ingredient] = field(default_factory=list) # List of ingredients
-    tags: list[str] = field(default_factory=list)               # Tags to categorize recipes
+    tags: set[str] = field(default_factory=set)               # Tags to categorize recipes
     made_on: datetime | None = None                             # Day made on (YYYY-MM-DD)
     id: int | None = None                                       # Primary key assigned on SQLite insert
 
@@ -56,15 +56,12 @@ class Recipe:
         self.title = cleaned_title
 
         #   Creates a set of unique tags for each categorizing recipes
-        seen_tags: set[str] = set()
-        normalized_tags: list[str] = []
+        normalized_tags: set[str] = set()
         for tag in self.tags:
             cleaned_tag = _clean_str_whitespace(tag, lower=True)
-            if cleaned_tag and cleaned_tag not in seen_tags:
-                seen_tags.add(cleaned_tag)
-                normalized_tags.append(cleaned_tag)
-        # Alphabetically sorts list of tags 
-        self.tags = sorted(normalized_tags)
+            if cleaned_tag:
+                normalized_tags.add(cleaned_tag)
+        self.tags = normalized_tags
 
         self.made_on = datetime.now().date()
 
