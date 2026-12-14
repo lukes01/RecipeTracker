@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 import math
 
+#Removes excess whitespace from a string or returns None.
 def _clean_str_whitespace(value: str | None, *, lower: bool = False) -> str | None:
     if value is None:
         return None
@@ -14,21 +15,26 @@ def _clean_str_whitespace(value: str | None, *, lower: bool = False) -> str | No
 
 @dataclass
 class Ingredient:
-    name: str
-    quantity: float | None = None
-    unit: str | None = None
-    category: str | None = None
-    id: int | None = None
+    name: str                       # Name of ingredient
+    quantity: float | None = None   # Amount of ingredient
+    unit: str | None = None         # Unit of measurement
+    category: str | None = None     # Primary key assigned on SQLite insert
+    id: int | None = None           # Primary key assigned on SQLite insert
 
     def __post_init__(self) -> None:
+        #   Cleans ingredient name of extra whitespace.
         cleaned_name = _clean_str_whitespace(self.name, lower=True)
         if not cleaned_name:
             raise ValueError("Ingredient name must be a non-empty string.")
         self.name = cleaned_name
 
+        #   Cleans ingredient category of extra whitespace.
         self.category = _clean_str_whitespace(self.category, lower=True)
+        
+        #   Cleans ingredient unit of extra whitespace.
         self.unit = _clean_str_whitespace(self.unit, lower=True)
 
+        #Ensures quantity of ingredient is a valid value.
         if self.quantity is not None:
             if math.isnan(self.quantity) or math.isinf(self.quantity) or self.quantity <= 0:
                 raise ValueError("Ingrediet quantity must be a positive, finite number.")
@@ -36,18 +42,20 @@ class Ingredient:
 
 @dataclass
 class Recipe:
-    title: str
-    ingredients: list[Ingredient] = field(default_factory=list)
-    tags: list[str] = field(default_factory=list)
-    made_on: datetime | None = None
-    id: int | None = None
+    title: str                                                  # Name of recipe
+    ingredients: list[Ingredient] = field(default_factory=list) # List of ingredients
+    tags: list[str] = field(default_factory=list)               # Tags to categorize recipes
+    made_on: datetime | None = None                             # Day made on (YYYY-MM-DD)
+    id: int | None = None                                       # Primary key assigned on SQLite insert
 
     def __post_init__(self) -> None:
+        #   Cleans recipe title from extra whitespaces.
         cleaned_title = _clean_str_whitespace(self.name, lower=False)
         if not cleaned_title:
             raise ValueError("Recipe title must be a non-empty string.")
         self.title = cleaned_title
 
+        #   Creates a set of unique tags for each categorizing recipes
         seen_tags: set[str] = set()
         normalized_tags: list[str] = []
         for tag in self.tags:
@@ -55,26 +63,29 @@ class Recipe:
             if cleaned_tag and cleaned_tag not in seen_tags:
                 seen_tags.add(cleaned_tag)
                 normalized_tags.append(cleaned_tag)
-        self.tags = normalized_tags
+        # Alphabetically sorts list of tags 
+        self.tags = sorted(normalized_tags)
 
         self.made_on = datetime.now().date()
 
 
 @dataclass
 class CookLog:
-    recipe_id: int
-    rating: float | None = None
-    notes: str | None = None
-    repeat: bool | None = None
-    made_on: datetime | None = None
-    id: int | None = None
+    recipe_id: int                  # Foreign key pointing to recipe
+    rating: float | None = None     # Rating out from 1 to 8
+    notes: str | None = None        # Notes for the recipe
+    repeat: bool | None = None      # Would I make again
+    made_on: datetime | None = None # Day made (YYYY-MM-DD)
+    id: int | None = None           # Primary key assigned on SQLite insert
 
     def __post_init__(self) -> None:
         if self.recipe_id <= 0:
             raise ValueError("CookLog Recipe_ID must be a positive integer.")
 
+        #   Ensures all recipes have a valid rating.
         if self.rating is not None:
             if math.isnan(self.rating) or (1.0 <= self.quantity <= 8.0):
                 raise ValueError("Rating must be a value between 1.0 and 8.0.")
 
+        #   Removes excess whitespace from notes section.
         self.notes = _clean_str_whitespace(self.notes, lower=False)
