@@ -50,7 +50,7 @@ class Recipe:
 
     def __post_init__(self) -> None:
         #   Cleans recipe title from extra whitespaces.
-        cleaned_title = _clean_str_whitespace(self.name, lower=False)
+        cleaned_title = _clean_str_whitespace(self.title, lower=False)
         if not cleaned_title:
             raise ValueError("Recipe title must be a non-empty string.")
         self.title = cleaned_title
@@ -63,6 +63,7 @@ class Recipe:
                 normalized_tags.add(cleaned_tag)
         self.tags = normalized_tags
 
+        #   Saves day as YYYY-MM-DD
         self.made_on = datetime.now().date()
 
 
@@ -81,8 +82,11 @@ class CookLog:
 
         #   Ensures all recipes have a valid rating.
         if self.rating is not None:
-            if math.isnan(self.rating) or (1.0 <= self.quantity <= 8.0):
+            if math.isnan(self.rating) or (1.0 <= self.rating <= 8.0):
                 raise ValueError("Rating must be a value between 1.0 and 8.0.")
 
         #   Removes excess whitespace from notes section.
         self.notes = _clean_str_whitespace(self.notes, lower=False)
+
+        #   Saves day as YYYY-MM-DD
+        self.made_on = datetime.now().date()
