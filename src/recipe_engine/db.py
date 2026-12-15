@@ -78,8 +78,8 @@ def create_recipe(conn: sqlite3.Connection, recipe: Recipe) -> Recipe:
         for ing in recipe.ingredients:
             ing_cursor = conn.execute(
                 """
-                INSERT INTO ingregients ()
-                VALUES ()
+                INSERT INTO ingregients (name, quantity, unit, category)
+                VALUES (?, ?, ?, ?)
                 """,
                 (
                 ),
