@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import date
 from pathlib import Path
 
 from recipe_engine.models import CookLog, Ingredient, Recipe
@@ -48,10 +48,56 @@ def init_db(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA_SQL)
     conn.commit()
 
-def _parse_dt(value: str | None) -> datetime | None:
+def _parse_dt(value: str | None) -> date | None:
     if value is None:
         return None
-    return datetime.fromisoformat(value)
+    return date.fromisoformat(value)
 
-# def _format_dt(value: str | None) -> str:
-#     dt = value if value is not None else datetime.now()
+def _format_dt(value: date | None) -> str:
+    d = value if value is not None else date.today()
+    return d.isoformat()
+
+def create_recipe(conn: sqlite3.Connection, recipe: Recipe) -> Recipe:
+    """Insert a recipe and its ingredients into SQLite;  return Recipe with IDs set."""
+    made_str = _format_dt(recipe.made_on)
+    with conn:
+        cursor = conn.execute(
+            """
+            INSERT INTO recipes (title, tags_json, made_on)
+            VALUES (?, ?, ?)
+            """,
+            (
+                recipe.title,
+                json.dumps(recipe.tags),
+                made_str,
+            ),
+        )
+        recipe_id = int(cursor.lastrowid)
+
+        saved_ingredients: list[Ingredient] = []
+        for ing in recipe.ingredients:
+            ing_cursor = conn.execute(
+                """
+                INSERT INTO ingregients ()
+                VALUES ()
+                """,
+                (
+                ),
+            )
+            saved_ingredients.append(
+                Ingredient(
+                    id=int(ing_cursor.lastrowid),
+                    name=ing.name,
+                    quantity=ing.quantity,
+                    unit=ing.unit,
+                    category=ing.category,
+                )
+            )
+
+    return Recipe(
+        id=recipe_id,
+        title=recipe.title,
+        ingredietns=saved_ingredients,
+        tags=list(recipe.tags),
+        made_on=_parse_dt(made_str),
+    )
