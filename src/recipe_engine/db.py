@@ -101,3 +101,44 @@ def create_recipe(conn: sqlite3.Connection, recipe: Recipe) -> Recipe:
         tags=list(recipe.tags),
         made_on=_parse_dt(made_str),
     )
+
+def get_recipe(conn: sqlite3.Connection, recipe_id: int) -> Recipe | None:
+    """Fetch a single recipe and its ingredients by ID or None if not found."""
+    row = conn.execute("SELECT * FROM recipes WHERE id = ?", (recipe_id,)).fetchone()
+    if row is None:
+        return None
+    ing_rows = conn.execute(
+        "SELECT * FROM ingredients WHERE recipe_id = ? ORDER BY id ASC",
+        (recipe_id,),   
+    ).fetchall()
+
+    ingredients = [
+        Ingredient(
+            id=int(r["id"]),
+            recipe_id=int(r["recipe_id"]),
+            name=str(r["name"]),
+            quantity=r["quantity"],
+            unit=r["unit"],
+            category=r["category"],
+        )
+        for r in ing_rows
+    ]
+
+    return Recipe(
+        id=int(row["id"]),
+        title=str(row["title"]),
+        ingredients=ingredients,
+        made_on=_parse_dt(row["made_on"]),
+    )
+
+# def update_recipe_title() -> bool:
+
+# def delete_recipe() -> bool:
+
+# def add_cook_log() -> CookLog:
+
+# def list_cook_logs_for_recipe() -> list[CookLog]:
+
+
+#   ONCE DONE WITH THESE FUNCTIONS GO BACK AND ADD RECIPE ID TO ALL NECESSARY DATACLASSES.
+#   NAMELY THE INGREDIENTS CLASS
