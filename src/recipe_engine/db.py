@@ -131,9 +131,20 @@ def get_recipe(conn: sqlite3.Connection, recipe_id: int) -> Recipe | None:
         made_on=_parse_dt(row["made_on"]),
     )
 
-# def update_recipe_title() -> bool:
+def update_recipe_title(conn: sqlite3.Connection, recipe_id: int, new_tite: str) -> bool:
+    """Update a recipe's title; return True if a row is updated."""
+    with conn:
+        cursor = conn.execute(
+            "UPDATE recipes SET title = ? where id - ?", 
+            (new_tite, recipe_id),
+        )
+        return cursor.rowcount > 0
 
-# def delete_recipe() -> bool:
+def delete_recipe(conn: sqlite3.Connection, recipe_id: int) -> bool:
+    """Delete a recipe (and cascade to cook logs); return True if deleted."""
+    with conn:
+        cursor = conn.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
+    return cursor.rowcount > 0
 
 # def add_cook_log() -> CookLog:
 
