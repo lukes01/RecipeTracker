@@ -173,7 +173,28 @@ def add_cook_log(conn: sqlite3.Connection, log: CookLog) -> CookLog:
         notes = log.notes,
     )
 
-# def list_cook_logs_for_recipe() -> list[CookLog]:
+def list_cook_logs_for_recipe(conn: sqlite3.Connection, recipe_id: int) -> list[CookLog]:
+    """Return all cook logs for a recipe, newest first."""
+    rows = conn.execute(
+        "SELECT * FROM cook_logs WHERE recipe_id = ? ORDER BY made_on DESC, id DESC",
+        (recipe_id,),
+    ).fetchall()
+
+    logs: list[CookLog] = []
+    for r in rows:
+        raw_repeat = r["repeat"]
+        remake = None if raw_repeat is None else bool(raw_repeat)
+        logs.append(
+            CookLog(
+                id=int(r["id"]),
+                recipe_id=int(r["recipe_id"]),
+                made_on=_parse_dt(r["made_on"]) or date,
+                rating=r["rating"],
+                repeat=remake,
+                notes=r["notes"],
+            )
+        )
+    return logs
 
 
 #   ONCE DONE WITH THESE FUNCTIONS GO BACK AND ADD RECIPE ID TO ALL NECESSARY DATACLASSES.
