@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, date
+from datetime import date
 import math
 
 #Removes excess whitespace from a string or returns None.
@@ -18,7 +18,7 @@ class Ingredient:
     name: str                       # Name of ingredient
     quantity: float | None = None   # Amount of ingredient
     unit: str | None = None         # Unit of measurement
-    category: str | None = None     # Primary key assigned on SQLite insert
+    category: str | None = None     # Category of ingredient
     id: int | None = None           # Primary key assigned on SQLite insert
     recipe_id: int | None = None
 
@@ -38,7 +38,7 @@ class Ingredient:
         #Ensures quantity of ingredient is a valid value.
         if self.quantity is not None:
             if math.isnan(self.quantity) or math.isinf(self.quantity) or self.quantity <= 0:
-                raise ValueError("Ingrediet quantity must be a positive, finite number.")
+                raise ValueError("Ingredient quantity must be a positive, finite number.")
 
 
 @dataclass
@@ -66,7 +66,7 @@ class Recipe:
 
         #   Saves day as YYYY-MM-DD
         if self.made_on is None:
-            self.made_on = datetime.today()
+            self.made_on = date.today()
 
 
 @dataclass
@@ -92,4 +92,4 @@ class CookLog:
 
         #   Saves day as YYYY-MM-DD
         if self.made_on is None:
-            self.made_on = datetime.today()
+            self.made_on = date.today()

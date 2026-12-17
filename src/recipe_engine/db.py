@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS ingredients (
     quantity REAL,
     unit TEXT,
     category TEXT,
-    recipe_id INTEGER NOT NULL
+    FOREIGN KEU (recipe_id) REFERENCES recipes (id) on DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS cook_logs (
@@ -97,6 +97,7 @@ def create_recipe(conn: sqlite3.Connection, recipe: Recipe) -> Recipe:
                     quantity=ing.quantity,
                     unit=ing.unit,
                     category=ing.category,
+                    recipe_id=recipe_id
                 )
             )
 
@@ -104,7 +105,7 @@ def create_recipe(conn: sqlite3.Connection, recipe: Recipe) -> Recipe:
         id=recipe_id,
         title=recipe.title,
         ingredients=saved_ingredients,
-        tags=list(recipe.tags),
+        tags=set(recipe.tags),
         made_on=_parse_dt(made_str),
     )
 
@@ -135,13 +136,14 @@ def get_recipe(conn: sqlite3.Connection, recipe_id: int) -> Recipe | None:
         title=str(row["title"]),
         ingredients=ingredients,
         made_on=_parse_dt(row["made_on"]),
+        tags=set(json.loads(row["tags_json"]))
     )
 
 def update_recipe_title(conn: sqlite3.Connection, recipe_id: int, new_tite: str) -> bool:
     """Update a recipe's title; return True if a row is updated."""
     with conn:
         cursor = conn.execute(
-            "UPDATE recipes SET title = ? where id - ?", 
+            "UPDATE recipes SET title = ? where id = ?", 
             (new_tite, recipe_id),
         )
         return cursor.rowcount > 0
@@ -194,14 +196,10 @@ def list_cook_logs_for_recipe(conn: sqlite3.Connection, recipe_id: int) -> list[
             CookLog(
                 id=int(r["id"]),
                 recipe_id=int(r["recipe_id"]),
-                made_on=_parse_dt(r["made_on"]) or date,
+                made_on=_parse_dt(r["made_on"]) or date.today(),
                 rating=r["rating"],
                 repeat=remake,
                 notes=r["notes"],
             )
         )
     return logs
-
-
-#   ONCE DONE WITH THESE FUNCTIONS GO BACK AND ADD RECIPE ID TO ALL NECESSARY DATACLASSES.
-#   NAMELY THE INGREDIENTS CLASS
