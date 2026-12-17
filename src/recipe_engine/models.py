@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, date
 import math
 
 #Removes excess whitespace from a string or returns None.
@@ -20,6 +20,7 @@ class Ingredient:
     unit: str | None = None         # Unit of measurement
     category: str | None = None     # Primary key assigned on SQLite insert
     id: int | None = None           # Primary key assigned on SQLite insert
+    recipe_id: int | None = None
 
     def __post_init__(self) -> None:
         #   Cleans ingredient name of extra whitespace.
@@ -45,7 +46,7 @@ class Recipe:
     title: str                                                  # Name of recipe
     ingredients: list[Ingredient] = field(default_factory=list) # List of ingredients
     tags: set[str] = field(default_factory=set)               # Tags to categorize recipes
-    made_on: datetime | None = None                             # Day made on (YYYY-MM-DD)
+    made_on: date | None = None                             # Day made on (YYYY-MM-DD)
     id: int | None = None                                       # Primary key assigned on SQLite insert
 
     def __post_init__(self) -> None:
@@ -64,7 +65,8 @@ class Recipe:
         self.tags = normalized_tags
 
         #   Saves day as YYYY-MM-DD
-        self.made_on = datetime.now().date()
+        if self.made_on is None:
+            self.made_on = datetime.today()
 
 
 @dataclass
@@ -73,7 +75,7 @@ class CookLog:
     rating: float | None = None     # Rating out from 1 to 8
     notes: str | None = None        # Notes for the recipe
     repeat: bool | None = None      # Would I make again
-    made_on: datetime | None = None # Day made (YYYY-MM-DD)
+    made_on: date | None = None # Day made (YYYY-MM-DD)
     id: int | None = None           # Primary key assigned on SQLite insert
 
     def __post_init__(self) -> None:
@@ -82,11 +84,12 @@ class CookLog:
 
         #   Ensures all recipes have a valid rating.
         if self.rating is not None:
-            if math.isnan(self.rating) or (1.0 <= self.rating <= 8.0):
+            if math.isnan(self.rating) or not (1.0 <= self.rating <= 8.0):
                 raise ValueError("Rating must be a value between 1.0 and 8.0.")
 
         #   Removes excess whitespace from notes section.
         self.notes = _clean_str_whitespace(self.notes, lower=False)
 
         #   Saves day as YYYY-MM-DD
-        self.made_on = datetime.now().date()
+        if self.made_on is None:
+            self.made_on = datetime.today()

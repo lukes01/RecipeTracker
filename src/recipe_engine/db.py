@@ -22,12 +22,13 @@ CREATE TABLE IF NOT EXISTS ingredients (
     name TEXT NOT NULL,
     quantity REAL,
     unit TEXT,
-    category TEXT
+    category TEXT,
+    recipe_id INTEGER NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS cook_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    recipe_id TEXT NOT NULL,
+    recipe_id INTEGER NOT NULL,
     rating  REAL,
     notes   TEXT,
     repeat  INTEGER,
@@ -68,7 +69,7 @@ def create_recipe(conn: sqlite3.Connection, recipe: Recipe) -> Recipe:
             """,
             (
                 recipe.title,
-                json.dumps(recipe.tags),
+                json.dumps(list(recipe.tags)),
                 made_str,
             ),
         )
@@ -78,10 +79,15 @@ def create_recipe(conn: sqlite3.Connection, recipe: Recipe) -> Recipe:
         for ing in recipe.ingredients:
             ing_cursor = conn.execute(
                 """
-                INSERT INTO ingregients (name, quantity, unit, category)
-                VALUES (?, ?, ?, ?)
+                INSERT INTO ingredients (recipe_id, name, quantity, unit, category)
+                VALUES (?, ?, ?, ?, ?)
                 """,
                 (
+                    recipe_id,
+                    ing.name,
+                    ing.quantity,
+                    ing.unit,
+                    ing.category,
                 ),
             )
             saved_ingredients.append(
@@ -97,7 +103,7 @@ def create_recipe(conn: sqlite3.Connection, recipe: Recipe) -> Recipe:
     return Recipe(
         id=recipe_id,
         title=recipe.title,
-        ingredietns=saved_ingredients,
+        ingredients=saved_ingredients,
         tags=list(recipe.tags),
         made_on=_parse_dt(made_str),
     )
