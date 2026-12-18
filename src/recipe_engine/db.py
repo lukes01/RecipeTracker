@@ -155,7 +155,7 @@ def delete_recipe(conn: sqlite3.Connection, recipe_id: int) -> bool:
     return cursor.rowcount > 0
 
 def add_cook_log(conn: sqlite3.Connection, log: CookLog) -> CookLog:
-    """Insert a cook log entry for an existing reecipe and return it with its new ID."""
+    """Insert a cook log entry for an existing recipe and return it with its new ID."""
     cooked_str = _format_dt(log.made_on)
     repeat_val = None if log.repeat is None else (1 if log.repeat else 0)
     with conn:
@@ -203,3 +203,13 @@ def list_cook_logs_for_recipe(conn: sqlite3.Connection, recipe_id: int) -> list[
             )
         )
     return logs
+
+def list_recipes(conn: sqlite3.Connection) -> list[Recipe]:
+    """Return all the recipes with their ingredients and tags, ordered by title."""
+    rows = conn.execute("SELECT id FROM recipes ORDER BY title ASC, id ASC").fetchall()
+    recipes: list[Recipe] = []
+    for row in rows:
+        recipe = get_recipe(conn, int(row["id"]))
+        if recipe is not None:
+            recipes.append(recipe)
+    return recipes
