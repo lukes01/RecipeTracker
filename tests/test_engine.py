@@ -22,16 +22,16 @@ class RecipeEngineDbTests(unittest.TestCase):
         import sqlite3
         self.conn = sqlite3.connect(":memory:")
         self.conn.row_factory = sqlite3.Row
-        self.conn.execute("PRAGMA FOREIGN KEYS = ON;")
+        self.conn.execute("PRAGMA FOREIGN_KEYS = ON;")
         init_db(self.conn)
 
     def tearDown(self) -> None:
         self.conn.close()
 
-    def makeRecipe(self, title: str, ingredients: list[Ingredient] | None = None, tags: set(str) | None = None) -> Recipe:
-        return Recipe(title=title, ingredients= ingredients or [], tags = tags or {}, made_on=date(2025, 8, 14),)
+    def makeRecipe(self, title: str, ingredients: list[Ingredient] | None = None, tags: set[str] | None = None) -> Recipe:
+        return Recipe(title=title, ingredients= ingredients or [], tags = tags or set(), made_on=date(2025, 8, 14),)
 
-    def tests_create_and_get_recipe_round_trip(self) -> None:
+    def test_create_and_get_recipe_round_trip(self) -> None:
         recipe = self.makeRecipe(
             title="Frozen French Fry and Leftovers Hash", 
             ingredients= [Ingredient(name="Neutral oil", quantity=3.0, unit="tbsp", category="oil"), 
@@ -43,6 +43,7 @@ class RecipeEngineDbTests(unittest.TestCase):
 
         saved = create_recipe(self.conn, recipe)
         self.assertIsNotNone(saved.id)
+        self.assertEqual(len(saved.ingredients), 4)
 
         loaded = get_recipe(self.conn, saved.id)
         self.assertIsNotNone(loaded)

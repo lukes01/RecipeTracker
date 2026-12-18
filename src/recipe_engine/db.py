@@ -23,7 +23,8 @@ CREATE TABLE IF NOT EXISTS ingredients (
     quantity REAL,
     unit TEXT,
     category TEXT,
-    FOREIGN KEU (recipe_id) REFERENCES recipes (id) on DELETE CASCADE
+    recipe_id INTEGER NOT NULL,
+    FOREIGN KEY (recipe_id) REFERENCES recipes (id) on DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS cook_logs (
@@ -139,12 +140,12 @@ def get_recipe(conn: sqlite3.Connection, recipe_id: int) -> Recipe | None:
         tags=set(json.loads(row["tags_json"]))
     )
 
-def update_recipe_title(conn: sqlite3.Connection, recipe_id: int, new_tite: str) -> bool:
+def update_recipe_title(conn: sqlite3.Connection, recipe_id: int, new_title: str) -> bool:
     """Update a recipe's title; return True if a row is updated."""
     with conn:
         cursor = conn.execute(
             "UPDATE recipes SET title = ? where id = ?", 
-            (new_tite, recipe_id),
+            (new_title, recipe_id),
         )
         return cursor.rowcount > 0
 
@@ -216,35 +217,37 @@ def list_recipes(conn: sqlite3.Connection) -> list[Recipe]:
 
 def search_recipes(conn: sqlite3.Connection, *, ingredient: str | None = None, tag: str | None = None, match_all: bool = True) -> list[Recipe]:
     """Find all recipes matching an ingredient name, tag, or both."""
-    norm_ing = ingredient.strip().lower() if ingredient else None
+    norm_ing = ingredient.strip().lower() or None if ingredient else None
     norm_tag = tag.strip().lower() if tag else None
 
     if norm_ing is None and norm_tag is None:
         return list_recipes(conn)
 
-    clauses = list[str] = []
-    params = list[object] = []
+    clauses: list[str] = []
+    params: list[object] = []
 
     if norm_ing is not None:
         clauses.append("""EXISTS (SELECT 1 FROM ingredients i WHERE i.recipe_id = r.id AND LOWER(TRIM(i.name)) LIKE ?)""")
-        params.append(f"%{norm_ing}")
+        params.append(f"%{norm_ing}%")
 
     if norm_tag is not None:
-        clauses.append("""EXISTS (SELECT 1 FROM json_each(r.tags) AS je WHERE LOWER(TRIM(CAST(je.value AS TEXT))) = ?)""")
+        clauses.append("""EXISTS (SELECT 1 FROM json_each(r.tags_json) AS je WHERE LOWER(TRIM(CAST(je.value AS TEXT))) = ?)""")
         params.append(norm_tag)
 
     joiner = " AND " if match_all else " OR "
-    sql = f"""SELELCT r.id FROM recipes r WHERE {joiner.join(clauses)} ORDER BY r.title ASC, r.id ASC"""
+    sql = f"""SELECT r.id FROM recipes r WHERE {joiner.join(clauses)} ORDER BY r.title ASC, r.id ASC"""
 
     try:
-        rows = conn.execute(conn, params).fetchall()
+        rows = conn.execute(sql, params).fetchall()
     except sqlite3.OperationalError:
         #   Fallback if the SQLite build lacks json_each function.
         all_recipes = list_recipes(conn)
         results: list[Recipe] = []
         for recipe in all_recipes:
-            ing_match = norm_ing is not None and any()
-            tag_match = norm_tag is not None and any()
+            ing_match = norm_ing is not None and any(
+                norm_ing in ing.name.strip().lower() for ing in recipe.ingredients
+            )
+            tag_match = norm_tag is not None and any(t.strip().lower() == norm_tag for t in recipe.tags)
             matched = ((ing_match and tag_match) if (norm_ing is not None and norm_tag is not None and match_all) else (ing_match or tag_match))
             if matched:
                 results.append(recipe)
@@ -261,6 +264,16 @@ _UNSET = object()
 
 def get_cooklog(conn: sqlite3.Connection, log_id: int) -> CookLog | None:
     """Fetch a single cook log by ID, or None if not found."""
+    row = conn.execute("SELECT * FROM cook_logs WHERE id = ?", (log_id,)).fetchone()
+    if row is None:
+        return None
+    raw_repeat = row["repeat"]
+    remake = None if raw_repeat is None else bool(raw_repeat)
+    return(
+        CookLog(id=int(row["id"]), recipe_id=int(row["recipe_id"]), 
+                made_on=_parse_dt(row["made_on"]) or date.today(), 
+                rating=row["rating"], repeat=remake, notes=row["notes"])
+    )
 
 def update_cooklog(conn: sqlite3.Connection, log_id: int, *, rating: float | None | object = _UNSET, 
                    notes: str | None | object = _UNSET, repeat: bool | None | object = _UNSET) -> CookLog | None:
