@@ -256,3 +256,30 @@ def search_recipes(conn: sqlite3.Connection, *, ingredient: str | None = None, t
         if recipe is not None:
             recipes.append(recipe)
     return recipes
+
+_UNSET = object()
+
+def get_cooklog(conn: sqlite3.Connection, log_id: int) -> CookLog | None:
+    """Fetch a single cook log by ID, or None if not found."""
+
+def update_cooklog(conn: sqlite3.Connection, log_id: int, *, rating: float | None | object = _UNSET, 
+                   notes: str | None | object = _UNSET, repeat: bool | None | object = _UNSET) -> CookLog | None:
+    """Update rating, notes, or repeat on a cook log, returning the updated cook log."""
+
+    existing = get_cooklog(conn, log_id)
+    if existing is None:
+        return None
+
+    new_rating = existing.rating if rating is _UNSET else rating
+    new_notes = existing.notes if notes is _UNSET else notes
+    new_repeat = existing.repeat if repeat is _UNSET else repeat
+
+    if new_rating is not None and not (1.0 <= float(new_rating) <= 8.0):
+        raise ValueError("Rating must be a value between 1.0 and 8.0.")
+
+    repeat_sql = None if new_repeat is None else (1 if new_repeat else 0)
+
+    with conn:
+        conn.execute("""UPDATE cook_logs SET rating = ?, notes = ?, repeat = ? WHERE id = ?""", (new_rating, new_notes, repeat_sql, log_id),)
+    
+    return get_cooklog(conn, log_id)
