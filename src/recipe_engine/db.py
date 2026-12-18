@@ -213,3 +213,46 @@ def list_recipes(conn: sqlite3.Connection) -> list[Recipe]:
         if recipe is not None:
             recipes.append(recipe)
     return recipes
+
+def search_recipes(conn: sqlite3.Connection, *, ingredient: str | None = None, tag: str | None = None, match_all: bool = True) -> list[Recipe]:
+    """Find all recipes matching an ingredient name, tag, or both."""
+    norm_ing = ingredient.strip().lower() if ingredient else None
+    norm_tag = tag.strip().lower() if tag else None
+
+    if norm_ing is None and norm_tag is None:
+        return list_recipes(conn)
+
+    clauses = list[str] = []
+    params = list[object] = []
+
+    if norm_ing is not None:
+        clauses.append("""EXISTS (SELECT 1 FROM ingredients i WHERE i.recipe_id = r.id AND LOWER(TRIM(i.name)) LIKE ?)""")
+        params.append(f"%{norm_ing}")
+
+    if norm_tag is not None:
+        clauses.append("""EXISTS (SELECT 1 FROM json_each(r.tags) AS je WHERE LOWER(TRIM(CAST(je.value AS TEXT))) = ?)""")
+        params.append(norm_tag)
+
+    joiner = " AND " if match_all else " OR "
+    sql = f"""SELELCT r.id FROM recipes r WHERE {joiner.join(clauses)} ORDER BY r.title ASC, r.id ASC"""
+
+    try:
+        rows = conn.execute(conn, params).fetchall()
+    except sqlite3.OperationalError:
+        #   Fallback if the SQLite build lacks json_each function.
+        all_recipes = list_recipes(conn)
+        results: list[Recipe] = []
+        for recipe in all_recipes:
+            ing_match = norm_ing is not None and any()
+            tag_match = norm_tag is not None and any()
+            matched = ((ing_match and tag_match) if (norm_ing is not None and norm_tag is not None and match_all) else (ing_match or tag_match))
+            if matched:
+                results.append(recipe)
+        return results
+
+    recipes: list[Recipe] = []
+    for row in rows:
+        recipe = get_recipe(conn, int(row["id"]))
+        if recipe is not None:
+            recipes.append(recipe)
+    return recipes
