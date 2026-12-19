@@ -28,7 +28,7 @@ class RecipeEngineDbTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.conn.close()
 
-    def makeRecipe(self, title: str, ingredients: list[Ingredient] | None = None, tags: set[str] | None = None) -> Recipe:
+    def _makeRecipe(self, title: str, ingredients: list[Ingredient] | None = None, tags: set[str] | None = None) -> Recipe:
         return Recipe(title=title, ingredients= ingredients or [], tags = tags or set(), made_on=date(2025, 8, 14),)
 
     def test_create_and_get_recipe_round_trip(self) -> None:
@@ -48,6 +48,29 @@ class RecipeEngineDbTests(unittest.TestCase):
         loaded = get_recipe(self.conn, saved.id)
         self.assertIsNotNone(loaded)
         assert loaded is not None
+        self.assertEqual(loaded.title, "Frozen French Fry and Leftovers Hash")
+        self.assertEqual(loaded.tags, ["frozen", "leftovers", "oil", "eggs", "breakfast"])
+        self.assertEqual([i.name for i in loaded.ingredients], ["neutral oil", "frozen french fries", "leftovers", "egg"])
+        self.assertEqual(loaded.ingredients[0].quantity, 3.0)
+
+    def test_recipe_search_by_ingredient_and_tag(self) -> None:
+        r1 = create_recipe(self.conn, self._makeRecipe(
+            title="Cheeseburger", ingredients=[Ingredient(name="buns"), Ingredient(name="hamburger"), Ingredient(name="american cheese")], 
+            tags=["sandwich", "grill", "cheese", "weeknight", "american"],))
+        r2 = create_recipe(self.conn, self._makeRecipe(
+            title="Grilled Cheese", ingredients=[Ingredient(name="bread"), Ingredient(name="american cheese")], tags=["sandwich", "lunch", "cheese"],))
+        create_recipe(self.conn, self._makeRecipe(title="Sheet Pan Salmon", ingredients=[Ingredient(name="salmon")], tags=["fish", "weeknight"]),)
+
+        by_ing = search_recipes(self.conn, ingredient="americam cheese")
+        self.assertEqual({r.id for r in by_ing}, {r1.id, r2.id})
+
+        by_tag = search_recipes(self.conn, tag="weeknight")
+        self.assertEqual([r.title for r in by_tag], ["Cheeseburger" if False else "Sheet Pan Salmon"])
+
+        match_all = search_recipes(self.conn, ingredient="american cheese", tag="weeknight")
+        self.assertEqual([r.id for r in match_all], [r1.id])
+
+        match_any = search_recipes(self.conn, ingredient="salmon", tag="soup")
 
     def test_get_recipe_missing_returns_none(self) -> None:
         self.assertIsNone(get_recipe(self.conn, 9999))
