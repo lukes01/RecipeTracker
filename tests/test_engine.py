@@ -32,7 +32,7 @@ class RecipeEngineDbTests(unittest.TestCase):
         return Recipe(title=title, ingredients= ingredients or [], tags = tags or set(), made_on=date(2025, 8, 14),)
 
     def test_create_and_get_recipe_round_trip(self) -> None:
-        recipe = self.makeRecipe(
+        recipe = self._makeRecipe(
             title="Frozen French Fry and Leftovers Hash", 
             ingredients= [Ingredient(name="Neutral oil", quantity=3.0, unit="tbsp", category="oil"), 
                           Ingredient(name="Frozen french fries", quantity=32.0, unit="oz", category="frozen"), 
@@ -49,29 +49,29 @@ class RecipeEngineDbTests(unittest.TestCase):
         self.assertIsNotNone(loaded)
         assert loaded is not None
         self.assertEqual(loaded.title, "Frozen French Fry and Leftovers Hash")
-        self.assertEqual(loaded.tags, ["frozen", "leftovers", "oil", "eggs", "breakfast"])
+        self.assertEqual(loaded.tags, {"frozen", "leftovers", "oil", "eggs", "breakfast"})
         self.assertEqual([i.name for i in loaded.ingredients], ["neutral oil", "frozen french fries", "leftovers", "egg"])
         self.assertEqual(loaded.ingredients[0].quantity, 3.0)
 
     def test_recipe_search_by_ingredient_and_tag(self) -> None:
         r1 = create_recipe(self.conn, self._makeRecipe(
             title="Cheeseburger", ingredients=[Ingredient(name="buns"), Ingredient(name="hamburger"), Ingredient(name="american cheese")], 
-            tags=["sandwich", "grill", "cheese", "weeknight", "american"],))
+            tags=["lunch", "grill", "cheese", "weeknight", "american"],))
         r2 = create_recipe(self.conn, self._makeRecipe(
             title="Grilled Cheese", ingredients=[Ingredient(name="bread"), Ingredient(name="american cheese")], tags=["sandwich", "lunch", "cheese"],))
         r3 = create_recipe(self.conn, self._makeRecipe(title="Sheet Pan Salmon", ingredients=[Ingredient(name="salmon")], tags=["fish", "weeknight"]),)
 
-        by_ing = search_recipes(self.conn, ingredient="americam cheese")
+        by_ing = search_recipes(self.conn, ingredient="american cheese")
         self.assertEqual({r.id for r in by_ing}, {r1.id, r2.id})
 
         by_tag = search_recipes(self.conn, tag="weeknight")
-        self.assertEqual([r.id for r in by_tag], [r1.id if False else r3.id])
+        self.assertEqual({r.id for r in by_tag}, {r1.id, r3.id})
 
-        match_all = search_recipes(self.conn, ingredient="american cheese", tag="weeknight")
+        match_all = search_recipes(self.conn, ingredient="american cheese", tag="weeknight", match_all=True)
         self.assertEqual([r.id for r in match_all], [r1.id])
 
-        match_any = search_recipes(self.conn, ingredient="salmon", tag="soup", match_all=False)
-        self.assertEqual({r.id for r in match_any}, {r2.id})
+        match_any = search_recipes(self.conn, ingredient="salmon", tag="sandwich", match_all=False)
+        self.assertEqual({r.id for r in match_any}, {r2.id, r3.id})
 
     def test_get_recipe_missing_returns_none(self) -> None:
         self.assertIsNone(get_recipe(self.conn, 9999))
@@ -100,7 +100,7 @@ class RecipeEngineDbTests(unittest.TestCase):
         self.assertEqual(get_cooklog(self.conn, log.id), cleared)
 
     def test_update_cooklog_reject_invalid_rating(self) -> None:
-        recipe = create_recipe(self, self._makeRecipe(title="Stir Fry"))
+        recipe = create_recipe(self.conn, self._makeRecipe(title="Stir Fry"))
         assert recipe.id is not None
         
         log = add_cook_log(self.conn, CookLog(recipe_id=recipe.id, made_on=date.today(), rating=4.0,),)
