@@ -59,13 +59,13 @@ class RecipeEngineDbTests(unittest.TestCase):
             tags=["sandwich", "grill", "cheese", "weeknight", "american"],))
         r2 = create_recipe(self.conn, self._makeRecipe(
             title="Grilled Cheese", ingredients=[Ingredient(name="bread"), Ingredient(name="american cheese")], tags=["sandwich", "lunch", "cheese"],))
-        create_recipe(self.conn, self._makeRecipe(title="Sheet Pan Salmon", ingredients=[Ingredient(name="salmon")], tags=["fish", "weeknight"]),)
+        r3 = create_recipe(self.conn, self._makeRecipe(title="Sheet Pan Salmon", ingredients=[Ingredient(name="salmon")], tags=["fish", "weeknight"]),)
 
         by_ing = search_recipes(self.conn, ingredient="americam cheese")
         self.assertEqual({r.id for r in by_ing}, {r1.id, r2.id})
 
         by_tag = search_recipes(self.conn, tag="weeknight")
-        self.assertEqual([r.title for r in by_tag], ["Cheeseburger" if False else "Sheet Pan Salmon"])
+        self.assertEqual([r.id for r in by_tag], [r1.id if False else r3.id])
 
         match_all = search_recipes(self.conn, ingredient="american cheese", tag="weeknight")
         self.assertEqual([r.id for r in match_all], [r1.id])
@@ -76,5 +76,39 @@ class RecipeEngineDbTests(unittest.TestCase):
     def test_get_recipe_missing_returns_none(self) -> None:
         self.assertIsNone(get_recipe(self.conn, 9999))
 
+    def test_update_cooklog_rating_and_notes(self) -> None:
+        recipe = create_recipe(self.conn, self._makeRecipe(title="Pasta"))
+        assert recipe.id is not None
+
+        log = add_cook_log(self.conn, CookLog(recipe_id=recipe.id, rating=2.1, notes="Add salt to water.", repeat=True, made_on=date.today(),),)
+        assert log.id is not None
+
+        updated = update_cooklog(self.conn, log.id, rating=6.7, notes="Needs sauce.",)
+        self.assertIsNotNone(updated)
+        self.assertEqual(updated.rating, 6.7)
+        self.assertEqual(updated.notes, "Needs sauce.")
+        self.assertTrue(updated.repeat)
+
+        #   Clear notes
+        cleared = update_cooklog(self.conn, log.id, notes=None)
+        self.assertIsNotNone(cleared)
+        self.assertEqual(cleared.rating, 6.7)
+        self.assertIsNone(cleared.notes)
+
+        logs = list_cook_logs_for_recipe(self.conn, recipe.id)
+        self.assertEqual(len(logs), 1)
+        self.assertEqual(get_cooklog(self.conn, log.id), cleared)
+
+    def test_update_cooklog_reject_invalid_rating(self) -> None:
+        recipe = create_recipe(self, self._makeRecipe(title="Stir Fry"))
+        assert recipe.id is not None
+        
+        log = add_cook_log(self.conn, CookLog(recipe_id=recipe.id, made_on=date.today(), rating=4.0,),)
+        assert log.id is not None
+
+        with self.assertRaises(ValueError):
+            update_cooklog(self.conn, log.id, rating=10.0)
+
+        
 if __name__ == "__main__":
     unittest.main()
