@@ -73,6 +73,9 @@ class RecipeEngineDbTests(unittest.TestCase):
         match_any = search_recipes(self.conn, ingredient="salmon", tag="sandwich", match_all=False)
         self.assertEqual({r.id for r in match_any}, {r2.id, r3.id})
 
+        match_none = search_recipes(self.conn, ingredient="salmon", tag="sandwich", match_all=True)
+        self.assertEqual({r.id for r in match_none}, set([]))
+
     def test_get_recipe_missing_returns_none(self) -> None:
         self.assertIsNone(get_recipe(self.conn, 9999))
 
