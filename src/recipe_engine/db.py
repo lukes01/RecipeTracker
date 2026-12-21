@@ -142,15 +142,16 @@ def get_recipe(conn: sqlite3.Connection, recipe_id: int) -> Recipe | None:
 
 def update_recipe_title(conn: sqlite3.Connection, recipe_id: int, new_title: str) -> bool:
     """Update a recipe's title; return True if a row is updated."""
+    valid_title = Recipe(title=new_title).title
     with conn:
         cursor = conn.execute(
             "UPDATE recipes SET title = ? where id = ?", 
-            (new_title, recipe_id),
+            (valid_title, recipe_id),
         )
         return cursor.rowcount > 0
 
 def delete_recipe(conn: sqlite3.Connection, recipe_id: int) -> bool:
-    """Delete a recipe (and cascade to cook logs); return True if deleted."""
+    """Delete a recipe (and cascade to ingredients and cook logs); return True if deleted."""
     with conn:
         cursor = conn.execute("DELETE FROM recipes WHERE id = ?", (recipe_id,))
     return cursor.rowcount > 0
@@ -218,7 +219,7 @@ def list_recipes(conn: sqlite3.Connection) -> list[Recipe]:
 def search_recipes(conn: sqlite3.Connection, *, ingredient: str | None = None, tag: str | None = None, match_all: bool = True) -> list[Recipe]:
     """Find all recipes matching an ingredient name, tag, or both."""
     norm_ing = ingredient.strip().lower() or None if ingredient else None
-    norm_tag = tag.strip().lower() if tag else None
+    norm_tag = tag.strip().lower() or None if tag else None
 
     if norm_ing is None and norm_tag is None:
         return list_recipes(conn)
@@ -287,12 +288,9 @@ def update_cooklog(conn: sqlite3.Connection, log_id: int, *, rating: float | Non
     new_notes = existing.notes if notes is _UNSET else notes
     new_repeat = existing.repeat if repeat is _UNSET else repeat
 
-    if new_rating is not None and not (1.0 <= float(new_rating) <= 8.0):
-        raise ValueError("Rating must be a value between 1.0 and 8.0.")
-
-    repeat_sql = None if new_repeat is None else (1 if new_repeat else 0)
+    validated = CookLog(recipe_id=existing.recipe_id, rating=new_rating, notes=new_notes, repeat=new_repeat, made_on=existing.made_on)
 
     with conn:
-        conn.execute("""UPDATE cook_logs SET rating = ?, notes = ?, repeat = ? WHERE id = ?""", (new_rating, new_notes, repeat_sql, log_id),)
+        conn.execute("""UPDATE cook_logs SET rating = ?, notes = ?, repeat = ? WHERE id = ?""", (validated.rating, validated.notes, validated.repeat, log_id),)
     
     return get_cooklog(conn, log_id)
