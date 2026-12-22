@@ -6,10 +6,12 @@ from datetime import date
 from recipe_engine.db import (
     add_cook_log, 
     create_recipe, 
+    delete_recipe,
     get_cooklog, 
     get_recipe, 
     init_db, 
     list_cook_logs_for_recipe,
+    list_recipes,
     search_recipes, 
     update_cooklog,
     update_recipe_title,
@@ -112,7 +114,6 @@ class RecipeEngineDbTests(unittest.TestCase):
         #   Test non_existing recipe.
         self.assertFalse(update_recipe_title(self.conn, air.id+1, "Anything"))
 
-
     def test_get_recipe_missing_returns_none(self) -> None:
         self.assertIsNone(get_recipe(self.conn, 9999))
 
@@ -149,7 +150,48 @@ class RecipeEngineDbTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             update_cooklog(self.conn, log.id, rating=10.0)
 
-#   CREATE UNIT TESTS FOR GET_CONNECTION, DELETE_RECIPE, LIST_RECIPE
+    def test_list_recipe(self) -> None:
+        toast_rec = create_recipe(self.conn, Recipe("Toast", ingredients=[Ingredient(name="Bread")], made_on=date.today()))
+        self.assertIsNotNone(toast_rec.id)
+        egg_rec = create_recipe(self.conn, self._makeRecipe(title="Scrambled Eggs", ingredients=[Ingredient(name="egg", quantity=3, unit="egg", category="egg")], tags={"breakfast", "egg"}))
+        self.assertIsNotNone(egg_rec.id)
+        recipes = list_recipes(self.conn)
+        self.assertEqual(len(recipes), 2)
+        
+    def test_delete_recipe(self) -> None:
+        toast_rec = create_recipe(self.conn, Recipe("Toast", ingredients=[Ingredient(name="Bread")], made_on=date.today()))
+        self.assertIsNotNone(toast_rec.id)
+        del_rec = create_recipe(self.conn, self._makeRecipe(title="Scrambled Eggs", ingredients=[Ingredient(name="egg", quantity=3, unit="egg", category="egg")], tags={"breakfast", "egg"}))
+        self.assertIsNotNone(del_rec.id)
+        self.assertEqual(del_rec.title, "Scrambled Eggs")
+        self.assertEqual(len(del_rec.ingredients), 1)
+        self.assertEqual([i.name for i in del_rec.ingredients], ["egg"])
+        self.assertEqual(del_rec.tags, {"breakfast", "egg"})
+        log = add_cook_log(self.conn, CookLog(del_rec.id, rating=6.7, repeat=False, made_on=date(2002, 12, 16)))
+        self.assertIsNotNone(log.id)
+
+        isDel = delete_recipe(self.conn, del_rec.id)
+        self.assertTrue(isDel)
+        self.assertIsNone(get_recipe(self.conn, del_rec.id))
+        reDel = delete_recipe(self.conn, del_rec.id)
+        self.assertFalse(reDel)
+
+        #   Check deletion cascades to cook logs.
+        self.assertEqual(list_cook_logs_for_recipe(self.conn, del_rec.id), [])
+        self.assertIsNone(get_cooklog(self.conn, log.id))
+
+        #   Check deletion cascades to ingredients.
+        ing_rows = self.conn.execute("SELECT * FROM ingredients WHERE recipe_id = ?", (del_rec.id,)).fetchall()
+        self.assertEqual(ing_rows, [])
+
+        emp_list = search_recipes(self.conn, ingredient="egg", tag="breakfast", match_all=False)
+        self.assertEqual(emp_list, [])
+
+        full_recipes = list_recipes(self.conn)
+        self.assertEqual(len(full_recipes), 1)
+        self.assertEqual(full_recipes[0].id, toast_rec.id)
+
+#   CREATE UNIT TESTS FOR GET_CONNECTION
         
 if __name__ == "__main__":
     unittest.main()
