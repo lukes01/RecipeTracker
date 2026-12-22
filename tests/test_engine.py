@@ -79,10 +79,39 @@ class RecipeEngineDbTests(unittest.TestCase):
         self.assertEqual({r.id for r in match_none}, set([]))
 
     def test_update_recipe_title(self) -> None:
-        mispelled = Recipe("Tosat", ingredients=[Ingredient(name="Bread")], made_on=date.today())
-        self.assertIsNotNone(mispelled)
-        self.assertEqual(mispelled.title, "Tosat")
-        spell_check = update_recipe_title(self.conn, mispelled.id, "Toast")
+        #   Test renaming of recipe names.
+        toast_rec = create_recipe(self.conn, Recipe("Tosat", ingredients=[Ingredient(name="Bread")], made_on=date.today()))
+        assert toast_rec.id is not None
+        self.assertIsNotNone(toast_rec)
+        self.assertEqual(toast_rec.title, "Tosat")
+
+        spell_check = update_recipe_title(self.conn, toast_rec.id, "Toast")
+        self.assertTrue(spell_check)
+        assert spell_check is True
+
+        fixed = get_recipe(self.conn, toast_rec.id)
+        self.assertIsNotNone(fixed)
+        assert fixed is not None
+        self.assertEqual(fixed.title, "Toast")
+
+        #   Test blank/empty recipe titles.
+        air = create_recipe(self.conn, Recipe("Air", ingredients=[Ingredient(name="Air")], made_on=date.today()))
+        assert air.id is not None
+        self.assertIsNotNone(air)
+        self.assertEqual(air.title, "Air")
+
+        for bad_title in ("", "   "):
+            with self.assertRaises(ValueError):
+                update_recipe_title(self.conn, air.id, bad_title)
+
+        unchanged = get_recipe(self.conn, air.id)
+        assert unchanged.id is not None
+        self.assertIsNotNone(unchanged)
+        self.assertEqual(unchanged.title, "Air")
+
+
+
+
         
 
     def test_get_recipe_missing_returns_none(self) -> None:
