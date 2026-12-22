@@ -109,10 +109,9 @@ class RecipeEngineDbTests(unittest.TestCase):
         assert unchanged.id is not None
         self.assertEqual(unchanged.title, "Air")
 
+        #   Test non_existing recipe.
+        self.assertFalse(update_recipe_title(self.conn, air.id+1, "Anything"))
 
-
-
-        
 
     def test_get_recipe_missing_returns_none(self) -> None:
         self.assertIsNone(get_recipe(self.conn, 9999))
@@ -150,6 +149,7 @@ class RecipeEngineDbTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             update_cooklog(self.conn, log.id, rating=10.0)
 
+#   CREATE UNIT TESTS FOR GET_CONNECTION, DELETE_RECIPE, LIST_RECIPE
         
 if __name__ == "__main__":
     unittest.main()
