@@ -96,8 +96,8 @@ class RecipeEngineDbTests(unittest.TestCase):
 
         #   Test blank/empty recipe titles.
         air = create_recipe(self.conn, Recipe("Air", ingredients=[Ingredient(name="Air")], made_on=date.today()))
-        assert air.id is not None
         self.assertIsNotNone(air)
+        assert air.id is not None
         self.assertEqual(air.title, "Air")
 
         for bad_title in ("", "   "):
@@ -105,8 +105,8 @@ class RecipeEngineDbTests(unittest.TestCase):
                 update_recipe_title(self.conn, air.id, bad_title)
 
         unchanged = get_recipe(self.conn, air.id)
-        assert unchanged.id is not None
         self.assertIsNotNone(unchanged)
+        assert unchanged.id is not None
         self.assertEqual(unchanged.title, "Air")
 
 
