@@ -2,11 +2,15 @@ from __future__ import annotations
 
 import unittest
 from datetime import date
+import sqlite3
+import tempfile
+from pathlib import Path
 
 from recipe_engine.db import (
     add_cook_log, 
     create_recipe, 
     delete_recipe,
+    get_connection,
     get_cooklog, 
     get_recipe, 
     init_db, 
@@ -22,7 +26,6 @@ from recipe_engine.models import CookLog, Ingredient, Recipe
 class RecipeEngineDbTests(unittest.TestCase):
     def setUp(self) -> None:
         #   Fresh in-memory database for each test method.
-        import sqlite3
         self.conn = sqlite3.connect(":memory:")
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA FOREIGN_KEYS = ON;")
@@ -191,7 +194,22 @@ class RecipeEngineDbTests(unittest.TestCase):
         self.assertEqual(len(full_recipes), 1)
         self.assertEqual(full_recipes[0].id, toast_rec.id)
 
-#   CREATE UNIT TESTS FOR GET_CONNECTION
+    def test_get_connection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_file = Path(tmpdir) / "recipes.db"
+            conn = get_connection(db_file)
+            try:
+                self.assertTrue(db_file.exists())
+                self.assertIs(conn.row_factory, sqlite3.Row)
+
+                fake_row = conn.execute("PRAGMA foreign_keys;").fetchone()
+                self.assertIsNotNone(fake_row)
+                self.assertEqual(fake_row[0], 1)
+
+                sample = conn.execute("SELECT 42 AS answer").fetchone()
+                self.assertEqual(sample["answer"], 42)
+            finally:
+                conn.close()
         
 if __name__ == "__main__":
     unittest.main()
