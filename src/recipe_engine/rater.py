@@ -17,7 +17,8 @@ class RatingSummary:
     repeat_ratio: float | None
 
 def summarizeRatings(recipe_id: int, logs: list[CookLog], *, as_of: date | None = None,
-                     prior_score: float = 7.8, veto_penalty: float = 0.75) -> RatingSummary:
+                     prior_score: float = 4.5, veto_penalty: float = 0.75) -> RatingSummary:
+    #   prior_score is exact middle rating
     if not logs:
         return RatingSummary(recipe_id=recipe_id, cook_count=0, rated_count=0, 
                             raw_avg=None, effective_score=0.0, last_made=None, repeat_ratio=None)
