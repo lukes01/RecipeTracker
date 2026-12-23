@@ -127,6 +127,15 @@ class RecipeEngineDbTests(unittest.TestCase):
         log = add_cook_log(self.conn, CookLog(recipe_id=recipe.id, rating=2.1, notes="Add salt to water.", repeat=True, made_on=date.today(),),)
         assert log.id is not None
 
+        #   Test for non-negative recipe ID
+        with self.assertRaises(ValueError):
+            add_cook_log(self.conn, CookLog(recipe_id=-1, rating=2.1, notes="Add salt to water.", repeat=True, made_on=date.today(),),)
+
+        #   Test for non-existant recipe
+        with self.assertRaises(sqlite3.IntegrityError):
+            add_cook_log(self.conn, CookLog(recipe_id=recipe.id+1, rating=2.1, notes="Add salt to water.", repeat=True, made_on=date.today(),),)
+
+
         updated = update_cooklog(self.conn, log.id, rating=6.7, notes="Needs sauce.",)
         self.assertIsNotNone(updated)
         self.assertEqual(updated.rating, 6.7)
@@ -154,12 +163,14 @@ class RecipeEngineDbTests(unittest.TestCase):
             update_cooklog(self.conn, log.id, rating=10.0)
 
     def test_list_recipe(self) -> None:
+        self.assertEqual(list_recipes(self.conn), [])
         toast_rec = create_recipe(self.conn, Recipe("Toast", ingredients=[Ingredient(name="Bread")], made_on=date.today()))
         self.assertIsNotNone(toast_rec.id)
         egg_rec = create_recipe(self.conn, self._makeRecipe(title="Scrambled Eggs", ingredients=[Ingredient(name="egg", quantity=3, unit="egg", category="egg")], tags={"breakfast", "egg"}))
         self.assertIsNotNone(egg_rec.id)
         recipes = list_recipes(self.conn)
         self.assertEqual(len(recipes), 2)
+        self.assertEqual(recipes[0].title, "Scrambled Eggs")
         
     def test_delete_recipe(self) -> None:
         toast_rec = create_recipe(self.conn, Recipe("Toast", ingredients=[Ingredient(name="Bread")], made_on=date.today()))
