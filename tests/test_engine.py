@@ -124,6 +124,9 @@ class RecipeEngineDbTests(unittest.TestCase):
         recipe = create_recipe(self.conn, self._makeRecipe(title="Pasta"))
         assert recipe.id is not None
 
+        no_logs = list_cook_logs_for_recipe(self.conn, recipe.id)
+        self.assertEqual(no_logs, [])
+
         log = add_cook_log(self.conn, CookLog(recipe_id=recipe.id, rating=2.1, notes="Add salt to water.", repeat=True, made_on=date.today(),),)
         assert log.id is not None
 
