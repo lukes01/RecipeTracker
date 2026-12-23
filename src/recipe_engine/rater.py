@@ -17,7 +17,7 @@ class RatingSummary:
     repeat_ratio: float | None
 
 def summarizeRatings(recipe_id: int, logs: list[CookLog], *, as_of: date | None = None,
-                     prior_score: float = 4.5, veto_penalty: float = 0.75) -> RatingSummary:
+                     prior_score: float = 4.5, ) -> RatingSummary:
     #   prior_score is exact middle rating
     if not logs:
         return RatingSummary(recipe_id=recipe_id, cook_count=0, rated_count=0, 
@@ -36,9 +36,9 @@ def summarizeRatings(recipe_id: int, logs: list[CookLog], *, as_of: date | None 
 
 
     if rated_count == 0:
-        score = prior_score
+        score = 4.5     #   Median possible rating.
         if ordered[0].repeat is False:
-            score = max(1.0, score - veto_penalty)
+            score = max(1.0, score - 0.75)  # -3/4 stars if would not make again
         return RatingSummary(recipe_id=recipe_id, cook_count=cook_count, rated_count=0, raw_avg=None,
                             effective_score=round(score, 2), last_made=last_cooked, repeat_ratio=repeat_ratio)
 
@@ -54,6 +54,11 @@ def summarizeRatings(recipe_id: int, logs: list[CookLog], *, as_of: date | None 
         weighted_total += weight
 
     weighted_avg = weighted_sum / weighted_total if weighted_total > 0 else raw_avg
+
+    if ordered[0].repeat is False:
+        weighted_avg -= 0.75 # -3/4 stars if would not make again
+
+    weighted_avg = max(1.0, min(weighted_avg, 8.0))   # Clamps value to [1.0-8.0]
     
     return RatingSummary(recipe_id=recipe_id, cook_count=cook_count, rated_count=rated_count, 
-                        raw_avg=None, effective_score=0.0, last_made=last_cooked, repeat_ratio=repeat_ratio)
+                        raw_avg=round(raw_avg, 2), effective_score=round(weighted_avg, 2), last_made=last_cooked, repeat_ratio=repeat_ratio)
