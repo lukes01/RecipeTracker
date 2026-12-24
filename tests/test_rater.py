@@ -41,7 +41,7 @@ class DateBasedRaterTests(unittest.TestCase):
         self.assertEqual(summary.raw_avg, 4.5)
         self.assertEqual(summary.last_made, today)
         self.assertEqual(summary.repeat_ratio, 1.0)
-        self.assertEqual(summary.effective_score, weighted_avg)
+        self.assertEqual(summary.effective_score, round(weighted_avg, 2))
 
 if __name__ == "__main__":
     unittest.main()
