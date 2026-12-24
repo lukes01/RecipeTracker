@@ -43,6 +43,18 @@ class DateBasedRaterTests(unittest.TestCase):
         self.assertEqual(summary.repeat_ratio, 1.0)
         self.assertEqual(summary.effective_score, round(weighted_avg, 2))
 
+    def test_recency_favors_newer(self) -> None:
+        #   Newer recipe with rating furthest from avg, affects weighted score more.
+        as_of = date(2026, 12, 24)
+        logs = [
+            CookLog(recipe_id=13, rating=3.0, repeat=True, made_on=date(2026, 6, 14), id=1),
+            CookLog(recipe_id=13, rating=6.0, repeat=True, made_on=date(2026, 12, 14), id=2),
+        ]
+
+        summary = summarizeRatings(13, logs, as_of=as_of)
+        self.assertEqual(summary.raw_avg, 4.5)
+        self.assertGreater(summary.effective_score, summary.raw_avg)
+
     def test_repeat_veto_penalty_with_recency(self) -> None:
         today = date(2026, 12, 15)
         recent_success_logs = [
