@@ -43,5 +43,42 @@ class DateBasedRaterTests(unittest.TestCase):
         self.assertEqual(summary.repeat_ratio, 1.0)
         self.assertEqual(summary.effective_score, round(weighted_avg, 2))
 
+    def test_repeat_veto_penalty_with_recency(self) -> None:
+        today = date(2026, 12, 15)
+        recent_success_logs = [
+            CookLog(recipe_id=13, rating=4.0, repeat=False, made_on=today, id=1),
+            CookLog(recipe_id=13, rating=5.0, repeat=True, made_on=today, id=2),
+        ]
+
+        recent_fail_logs = [
+            CookLog(recipe_id=7, rating=4.0, repeat=True, made_on=today, id=1),
+            CookLog(recipe_id=7, rating=5.0, repeat=False, made_on=today, id=2),
+        ]
+
+        age = 0
+        weight = math.exp(-age / max(1, 60))        # ~37% weight in ~2 months (60 days), min of 1 to avoid div by 0
+        weighted_sum = (weight * 4.0) + (weight * 5.0)
+        weighted_total = weight * 2
+
+        succeed_weighted_avg = max(1, min(weighted_sum / weighted_total if weighted_total > 0 else 4.5, 8))
+        fail_weighted_avg = max(1, min(weighted_sum / weighted_total if weighted_total > 0 else 4.5, 8) - 0.75)
+
+        success_summary = summarizeRatings(recipe_id=13, logs=recent_success_logs, as_of=today)
+        fail_summary = summarizeRatings(recipe_id=7, logs=recent_fail_logs, as_of=today)
+
+        self.assertEqual(success_summary.rated_count, 2)
+        self.assertEqual(success_summary.cook_count, 2)
+        self.assertEqual(success_summary.raw_avg, 4.5)
+        self.assertEqual(success_summary.last_made, today)
+        self.assertEqual(success_summary.repeat_ratio, 0.5)
+        self.assertEqual(success_summary.effective_score, round(succeed_weighted_avg, 2))
+
+        self.assertEqual(fail_summary.rated_count, 2)
+        self.assertEqual(fail_summary.cook_count, 2)
+        self.assertEqual(fail_summary.raw_avg, 4.5)
+        self.assertEqual(fail_summary.last_made, today)
+        self.assertEqual(fail_summary.repeat_ratio, 0.5)
+        self.assertEqual(fail_summary.effective_score, round(fail_weighted_avg, 2))
+
 if __name__ == "__main__":
     unittest.main()
