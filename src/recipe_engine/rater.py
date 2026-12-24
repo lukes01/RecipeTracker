@@ -17,9 +17,10 @@ class RatingSummary:
     repeat_ratio: float | None
 
 def summarizeRatings(recipe_id: int, logs: list[CookLog], *, as_of: date | None = None) -> RatingSummary:
+    """Compute raw and recency-weighted effective rating metrics from date-based cooking."""
     if not logs:
         return RatingSummary(recipe_id=recipe_id, cook_count=0, rated_count=0, 
-                            raw_avg=None, effective_score=0.0, last_made=None, repeat_ratio=None)
+                            raw_avg=None, effective_score=4.5, last_made=None, repeat_ratio=None)
 
     if any(log.recipe_id != recipe_id for log in logs):
         raise ValueError(f"All cook logs must match recipe_id={recipe_id}.")
