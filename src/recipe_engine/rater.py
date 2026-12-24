@@ -20,7 +20,10 @@ def summarizeRatings(recipe_id: int, logs: list[CookLog], *, as_of: date | None 
     if not logs:
         return RatingSummary(recipe_id=recipe_id, cook_count=0, rated_count=0, 
                             raw_avg=None, effective_score=0.0, last_made=None, repeat_ratio=None)
-    
+
+    if any(log.recipe_id != recipe_id for log in logs):
+        raise ValueError(f"All cook logs must match recipe_id={recipe_id}.")
+
     ref_date = as_of if as_of is not None else date.today()
     ordered = sorted(logs, key=lambda log: (log.made_on, log.id if log.id is not None else -1), reverse= True)
     assert ordered[0].made_on is not None
